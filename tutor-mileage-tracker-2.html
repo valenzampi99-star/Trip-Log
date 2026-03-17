@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trip Log">
+<title>Tutor Trip Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0f11;
+    --surface: #16181c;
+    --surface2: #1e2128;
+    --surface3: #262b34;
+    --border: #2a2f3a;
+    --accent: #5dfdcb;
+    --accent-dim: rgba(93,253,203,0.12);
+    --danger: #ff5c5c;
+    --danger-dim: rgba(255,92,92,0.12);
+    --warn: #ffb347;
+    --warn-dim: rgba(255,179,71,0.12);
+    --text: #e8eaf0;
+    --text2: #8a90a0;
+    --text3: #555b6a;
+    --radius: 14px;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; }
+
+  #app { display: flex; flex-direction: column; height: 100dvh; max-width: 430px; margin: 0 auto; position: relative; }
+  .screen { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+  .screen.active { display: flex; }
+
+  .header { padding: 16px 20px 12px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .header-title { font-size: 13px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text2); font-family: var(--mono); }
+  .header-action { background: none; border: none; color: var(--text2); cursor: pointer; font-size: 22px; line-height: 1; padding: 4px; }
+
+  .mode-tabs { display: flex; gap: 6px; padding: 0 20px 14px; flex-shrink: 0; }
+  .mode-tab { flex: 1; background: var(--surface2); border: 1.5px solid var(--border); border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 500; font-family: var(--sans); color: var(--text2); cursor: pointer; transition: all 0.15s; }
+  .mode-tab.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+  .scroll-area { flex: 1; overflow-y: auto; padding: 0 20px 100px; -webkit-overflow-scrolling: touch; }
+  .scroll-area::-webkit-scrollbar { display: none; }
+
+  .bottom-nav { position: absolute; bottom: 0; left: 0; right: 0; display: flex; background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+  .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; background: none; border: none; color: var(--text3); cursor: pointer; font-family: var(--sans); transition: color 0.15s; }
+  .nav-btn.active { color: var(--accent); }
+  .nav-btn svg { width: 22px; height: 22px; }
+  .nav-label { font-size: 10px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; font-family: var(--mono); }
+
+  .card-label { font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); font-family: var(--mono); margin-bottom: 8px; }
+
+  .log-btn { width: 100%; background: var(--accent); color: #0a1a14; border: none; border-radius: var(--radius); padding: 18px; font-size: 16px; font-weight: 600; font-family: var(--sans); cursor: pointer; margin-bottom: 16px; transition: opacity 0.15s, transform 0.1s; }
+  .log-btn:active { transform: scale(0.98); opacity: 0.85; }
+  .log-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+  .student-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .student-chip { background: var(--surface2); border: 1.5px solid var(--border); border-radius: 10px; padding: 14px 12px; cursor: pointer; transition: all 0.15s; text-align: left; }
+  .student-chip:active { transform: scale(0.97); }
+  .student-chip.selected { border-color: var(--accent); background: var(--accent-dim); }
+  .student-chip-name { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 2px; }
+  .student-chip-addr { font-size: 11px; color: var(--text3); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .dir-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .dir-opt { background: var(--surface2); border: 1.5px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer; text-align: center; transition: all 0.15s; }
+  .dir-opt.selected { border-color: var(--accent); background: var(--accent-dim); }
+  .dir-opt-label { font-size: 13px; font-weight: 500; }
+  .dir-opt-sub { font-size: 11px; color: var(--text3); font-family: var(--mono); margin-top: 2px; }
+
+  input, textarea { background: var(--surface2); border: 1.5px solid var(--border); border-radius: 10px; color: var(--text); font-family: var(--sans); font-size: 14px; padding: 12px 14px; width: 100%; outline: none; transition: border-color 0.15s; }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  input::placeholder, textarea::placeholder { color: var(--text3); }
+
+  .km-big-wrap { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .km-big-wrap input { font-size: 36px; font-family: var(--mono); font-weight: 500; color: var(--accent); text-align: center; padding: 16px; }
+  .km-big-unit { font-family: var(--mono); color: var(--text2); font-size: 16px; flex-shrink: 0; }
+
+  .km-display { background: var(--surface2); border: 1.5px solid var(--border); border-radius: 10px; padding: 14px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .km-value { font-size: 28px; font-weight: 500; font-family: var(--mono); color: var(--accent); }
+  .km-unit { font-size: 13px; color: var(--text2); font-family: var(--mono); }
+  .km-status { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+
+  .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--surface3); border: 1px solid var(--border); border-radius: 50px; padding: 10px 20px; font-size: 13px; font-family: var(--mono); white-space: nowrap; opacity: 0; transition: all 0.25s; pointer-events: none; z-index: 100; max-width: 90vw; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.success { border-color: var(--accent); color: var(--accent); }
+  .toast.error { border-color: var(--danger); color: var(--danger); }
+  .toast.info { border-color: var(--warn); color: var(--warn); }
+
+  .log-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; position: relative; }
+  .log-item-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+  .log-item-name { font-size: 15px; font-weight: 500; }
+  .log-item-km { font-family: var(--mono); font-size: 15px; color: var(--accent); font-weight: 500; }
+  .log-item-meta { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+  .log-item-purpose { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .type-badge { display: inline-block; font-size: 10px; font-family: var(--mono); border-radius: 4px; padding: 2px 7px; margin-top: 5px; }
+  .type-student { background: var(--accent-dim); color: var(--accent); }
+  .type-quick { background: var(--warn-dim); color: var(--warn); }
+  .log-item-sync { position: absolute; top: 10px; right: 50px; font-size: 10px; font-family: var(--mono); }
+  .synced { color: var(--accent); }
+  .unsynced { color: var(--warn); }
+  .log-delete { position: absolute; top: 10px; right: 12px; background: none; border: none; color: var(--text3); cursor: pointer; font-size: 16px; padding: 2px; }
+  .log-delete:hover { color: var(--danger); }
+
+  .setting-group { margin-bottom: 20px; }
+  .setting-label { font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); font-family: var(--mono); margin-bottom: 8px; }
+  .setting-hint { font-size: 11px; color: var(--text3); font-family: var(--mono); margin-top: 6px; line-height: 1.5; }
+  .setting-hint a { color: var(--accent); text-decoration: none; }
+
+  .student-row { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; }
+  .student-row-info { flex: 1; min-width: 0; }
+  .student-row-name { font-size: 14px; font-weight: 500; }
+  .student-row-addr { font-size: 11px; color: var(--text3); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .student-row-del { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 18px; flex-shrink: 0; padding: 2px 6px; }
+  .student-row-del:hover { color: var(--danger); }
+
+  .add-student-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .btn-small { background: var(--accent); color: #0a1a14; border: none; border-radius: 10px; padding: 12px; font-size: 13px; font-weight: 600; font-family: var(--sans); cursor: pointer; width: 100%; transition: opacity 0.15s; }
+  .btn-small:hover { opacity: 0.85; }
+  .btn-outline { background: none; border: 1.5px solid var(--border); color: var(--text2); border-radius: 10px; padding: 12px; font-size: 13px; font-weight: 500; font-family: var(--sans); cursor: pointer; width: 100%; transition: all 0.15s; }
+  .btn-outline:hover { border-color: var(--text2); color: var(--text); }
+
+  .empty { text-align: center; padding: 48px 20px; color: var(--text3); font-family: var(--mono); font-size: 13px; line-height: 1.7; }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; }
+
+  .date-pill { background: var(--surface2); border: 1px solid var(--border); border-radius: 50px; padding: 6px 14px; font-size: 12px; font-family: var(--mono); color: var(--text2); }
+
+  .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .stat-value { font-size: 26px; font-weight: 500; font-family: var(--mono); color: var(--accent); }
+  .stat-label { font-size: 11px; color: var(--text3); font-family: var(--mono); margin-top: 4px; }
+
+  .notice { border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px; font-size: 12px; font-family: var(--mono); line-height: 1.6; }
+  .notice-warn { background: var(--warn-dim); border: 1px solid var(--warn); color: var(--warn); }
+  .notice-info { background: var(--accent-dim); border: 1px solid var(--accent); color: var(--text2); }
+  .notice strong { font-weight: 600; }
+  .notice-info strong { color: var(--accent); }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; vertical-align: middle; margin-right: 6px; }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-up { animation: fadeUp 0.2s ease; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- LOG SCREEN -->
+  <div class="screen active" id="screen-log">
+    <div class="header">
+      <span class="header-title">Trip Log</span>
+      <span id="today-date" class="date-pill"></span>
+    </div>
+
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="tab-student" onclick="switchMode('student')">Student trip</button>
+      <button class="mode-tab" id="tab-quick" onclick="switchMode('quick')">Quick km</button>
+    </div>
+
+    <div class="scroll-area">
+
+      <!-- Student trip panel -->
+      <div id="panel-student">
+        <div id="setup-notice" class="notice notice-warn" style="display:none">
+          <strong>Setup needed:</strong> Add your home address and API keys in Settings before logging trips.
+        </div>
+
+        <div class="card-label">Select student</div>
+        <div id="student-grid" class="student-grid"></div>
+        <div id="no-students" class="empty" style="display:none">
+          <div class="empty-icon">👤</div>
+          Add students in the Students tab first.
+        </div>
+
+        <div class="card-label" style="margin-top:4px">Direction</div>
+        <div class="dir-toggle">
+          <div class="dir-opt selected" id="dir-to" onclick="selectDir('to')">
+            <div class="dir-opt-label">→ To student</div>
+            <div class="dir-opt-sub">Home → Student</div>
+          </div>
+          <div class="dir-opt" id="dir-from" onclick="selectDir('from')">
+            <div class="dir-opt-label">← From student</div>
+            <div class="dir-opt-sub">Student → Home</div>
+          </div>
+        </div>
+
+        <div class="card-label">Distance</div>
+        <div class="km-display">
+          <div>
+            <div class="km-value" id="km-value">—</div>
+            <div class="km-status" id="km-status">Select a student to calculate</div>
+          </div>
+          <div class="km-unit">km</div>
+        </div>
+
+        <div class="card-label">Purpose <span style="color:var(--text3)">(optional override)</span></div>
+        <input type="text" id="purpose-input" placeholder="e.g. Math tutoring — Grade 11" style="margin-bottom:12px">
+        <button class="log-btn" id="log-btn" onclick="logTrip()" disabled>Log Trip to Notion</button>
+      </div>
+
+      <!-- Quick km panel -->
+      <div id="panel-quick" style="display:none">
+        <div class="notice notice-info">
+          Check your km in <strong>Geo Tracker</strong> after the trip, enter it here, and you're done.
+        </div>
+
+        <div class="card-label">Kilometers driven</div>
+        <div class="km-big-wrap">
+          <input type="number" id="quick-km" placeholder="0.0" min="0" step="0.1" inputmode="decimal" oninput="updateQuickBtn()">
+          <span class="km-big-unit">km</span>
+        </div>
+
+        <div class="card-label">Purpose <span style="color:var(--text3)">(optional)</span></div>
+        <input type="text" id="quick-purpose" placeholder="e.g. Supply run, errands, bank" style="margin-bottom:12px">
+        <button class="log-btn" id="quick-log-btn" onclick="logQuickTrip()" disabled>Log to Notion</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- HISTORY SCREEN -->
+  <div class="screen" id="screen-history">
+    <div class="header">
+      <span class="header-title">History</span>
+      <button class="header-action" onclick="exportCSV()" title="Export CSV">⬇</button>
+    </div>
+    <div class="scroll-area">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-trips">0</div>
+          <div class="stat-label">Trips logged</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-km">0</div>
+          <div class="stat-label">Total km</div>
+        </div>
+      </div>
+      <div id="log-list"></div>
+    </div>
+  </div>
+
+  <!-- STUDENTS SCREEN -->
+  <div class="screen" id="screen-students">
+    <div class="header"><span class="header-title">Students</span></div>
+    <div class="scroll-area">
+      <div class="add-student-form">
+        <div class="card-label" style="margin-bottom:10px">Add student</div>
+        <div class="form-row">
+          <input type="text" id="new-name" placeholder="Full name">
+          <input type="text" id="new-subject" placeholder="Subject (optional)">
+        </div>
+        <input type="text" id="new-address" placeholder="Full address (e.g. 123 Main St, Aurora ON)" style="margin-bottom:10px">
+        <button class="btn-small" onclick="addStudent()">Add Student</button>
+      </div>
+      <div class="card-label">Roster</div>
+      <div id="student-list"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS SCREEN -->
+  <div class="screen" id="screen-settings">
+    <div class="header"><span class="header-title">Settings</span></div>
+    <div class="scroll-area">
+      <div class="setting-group">
+        <div class="setting-label">Your home address</div>
+        <input type="text" id="s-home" placeholder="e.g. 45 Maple Ave, Aurora ON L4G 2E9">
+        <div class="setting-hint">Used as the origin for all student trip distance calculations.</div>
+      </div>
+      <div class="setting-group">
+        <div class="setting-label">Google Maps API Key</div>
+        <input type="password" id="s-gmaps" placeholder="AIza...">
+        <div class="setting-hint">
+          Needed to calculate km between addresses.<br>
+          <a href="https://console.cloud.google.com/apis/library/distance-matrix-backend.googleapis.com" target="_blank">Enable Distance Matrix API →</a>
+        </div>
+      </div>
+      <div class="setting-group">
+        <div class="setting-label">Notion Integration Token</div>
+        <input type="password" id="s-notion-token" placeholder="secret_...">
+        <div class="setting-hint">
+          Create an integration at <a href="https://www.notion.so/my-integrations" target="_blank">notion.so/my-integrations</a>.<br>
+          Give it access to your mileage database.
+        </div>
+      </div>
+      <div class="setting-group">
+        <div class="setting-label">Notion Database ID</div>
+        <input type="text" id="s-notion-db" placeholder="32-character ID from your database URL">
+        <div class="setting-hint">
+          Open your Notion database → Copy link → ID is the string before <code style="color:var(--accent)">?v=</code><br>
+          Required properties: <code style="color:var(--accent)">Date</code> · <code style="color:var(--accent)">Destination</code> · <code style="color:var(--accent)">Purpose</code> · <code style="color:var(--accent)">Kilometers</code> · <code style="color:var(--accent)">Direction</code> · <code style="color:var(--accent)">Type</code>
+        </div>
+      </div>
+      <button class="btn-small" onclick="saveSettings()" style="margin-bottom:12px">Save Settings</button>
+      <button class="btn-outline" onclick="testNotion()">Test Notion Connection</button>
+      <div style="margin-top:32px;padding-top:20px;border-top:1px solid var(--border)">
+        <div class="setting-label" style="color:var(--danger)">Danger zone</div>
+        <button class="btn-outline" style="border-color:var(--danger);color:var(--danger)" onclick="clearAllData()">Clear all local data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Nav -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="nav-log" onclick="showScreen('log')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <span class="nav-label">Log</span>
+    </button>
+    <button class="nav-btn" id="nav-history" onclick="showScreen('history')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span class="nav-label">History</span>
+    </button>
+    <button class="nav-btn" id="nav-students" onclick="showScreen('students')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span class="nav-label">Students</span>
+    </button>
+    <button class="nav-btn" id="nav-settings" onclick="showScreen('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span class="nav-label">Settings</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+let state = {
+  students: [], trips: [],
+  settings: { home:'', gmapsKey:'', notionToken:'', notionDb:'' },
+  selectedStudent: null, direction: 'to', calculatedKm: null, mode: 'student',
+};
+
+function save() {
+  localStorage.setItem('tl_students', JSON.stringify(state.students));
+  localStorage.setItem('tl_trips', JSON.stringify(state.trips));
+  localStorage.setItem('tl_settings', JSON.stringify(state.settings));
+}
+function load() {
+  try { state.students = JSON.parse(localStorage.getItem('tl_students') || '[]'); } catch(e){}
+  try { state.trips    = JSON.parse(localStorage.getItem('tl_trips')    || '[]'); } catch(e){}
+  try { state.settings = {...state.settings, ...JSON.parse(localStorage.getItem('tl_settings') || '{}')}; } catch(e){}
+}
+
+load();
+document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-CA', {weekday:'short',month:'short',day:'numeric'});
+renderStudentGrid(); renderLogList(); renderStudentList(); loadSettingsForm(); checkSetup();
+
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  document.getElementById('nav-'+name).classList.add('active');
+  if (name === 'history') { renderLogList(); renderStats(); }
+  if (name === 'students') renderStudentList();
+}
+
+function switchMode(mode) {
+  state.mode = mode;
+  document.getElementById('tab-student').classList.toggle('active', mode === 'student');
+  document.getElementById('tab-quick').classList.toggle('active', mode === 'quick');
+  document.getElementById('panel-student').style.display = mode === 'student' ? 'block' : 'none';
+  document.getElementById('panel-quick').style.display   = mode === 'quick'   ? 'block' : 'none';
+}
+
+// Quick km
+function updateQuickBtn() {
+  const val = parseFloat(document.getElementById('quick-km').value);
+  document.getElementById('quick-log-btn').disabled = !(val > 0);
+}
+
+async function logQuickTrip() {
+  const km = parseFloat(document.getElementById('quick-km').value);
+  if (!(km > 0)) return;
+  const purpose = document.getElementById('quick-purpose').value.trim() || 'Work trip';
+  const today = new Date().toISOString().split('T')[0];
+  const trip = { id: Date.now(), date: today, studentName: '—', destination: '—', purpose, direction: 'Quick log', km, type: 'quick', synced: false, createdAt: new Date().toISOString() };
+  state.trips.unshift(trip); save();
+  const btn = document.getElementById('quick-log-btn');
+  btn.textContent = 'Syncing...'; btn.disabled = true;
+  const synced = await pushToNotion(trip);
+  state.trips[0].synced = synced; save();
+  btn.textContent = 'Log to Notion'; btn.disabled = false;
+  document.getElementById('quick-km').value = '';
+  document.getElementById('quick-purpose').value = '';
+  toast(synced ? `${km} km logged ✓` : `Saved locally (sync failed)`, synced ? 'success' : 'info');
+}
+
+// Students
+function addStudent() {
+  const name    = document.getElementById('new-name').value.trim();
+  const subject = document.getElementById('new-subject').value.trim();
+  const address = document.getElementById('new-address').value.trim();
+  if (!name || !address) { toast('Name and address required', 'error'); return; }
+  state.students.push({ id: Date.now(), name, subject, address });
+  save();
+  document.getElementById('new-name').value = '';
+  document.getElementById('new-subject').value = '';
+  document.getElementById('new-address').value = '';
+  renderStudentGrid(); renderStudentList();
+  toast('Student added ✓', 'success');
+}
+
+function deleteStudent(id) {
+  state.students = state.students.filter(s => s.id !== id);
+  if (state.selectedStudent?.id === id) { state.selectedStudent = null; state.calculatedKm = null; updateKmDisplay(); }
+  save(); renderStudentGrid(); renderStudentList();
+}
+
+function renderStudentList() {
+  const el = document.getElementById('student-list');
+  if (!state.students.length) { el.innerHTML = '<div class="empty"><div class="empty-icon">📋</div>No students yet.</div>'; return; }
+  el.innerHTML = state.students.map(s => `
+    <div class="student-row fade-up">
+      <div class="student-row-info">
+        <div class="student-row-name">${esc(s.name)}${s.subject ? ' · <span style="color:var(--text3);font-size:12px">'+esc(s.subject)+'</span>' : ''}</div>
+        <div class="student-row-addr">${esc(s.address)}</div>
+      </div>
+      <button class="student-row-del" onclick="deleteStudent(${s.id})">✕</button>
+    </div>`).join('');
+}
+
+function renderStudentGrid() {
+  const grid = document.getElementById('student-grid');
+  const none = document.getElementById('no-students');
+  if (!state.students.length) { grid.innerHTML = ''; grid.style.display = 'none'; none.style.display = 'block'; return; }
+  none.style.display = 'none'; grid.style.display = 'grid';
+  grid.innerHTML = state.students.map(s => `
+    <div class="student-chip${state.selectedStudent?.id === s.id ? ' selected' : ''}" onclick="selectStudent(${s.id})">
+      <div class="student-chip-name">${esc(s.name)}</div>
+      <div class="student-chip-addr">${esc(s.address)}</div>
+    </div>`).join('');
+}
+
+function selectStudent(id) {
+  state.selectedStudent = state.students.find(s => s.id === id) || null;
+  state.calculatedKm = null;
+  renderStudentGrid(); updateKmDisplay();
+  if (state.selectedStudent && state.settings.home && state.settings.gmapsKey) calculateKm();
+  else if (!state.settings.home || !state.settings.gmapsKey) document.getElementById('km-status').textContent = 'Add home address & API key in Settings';
+}
+
+function selectDir(dir) {
+  state.direction = dir;
+  document.getElementById('dir-to').classList.toggle('selected', dir === 'to');
+  document.getElementById('dir-from').classList.toggle('selected', dir === 'from');
+}
+
+async function calculateKm() {
+  if (!state.selectedStudent || !state.settings.home || !state.settings.gmapsKey) return;
+  const origin = state.direction === 'to' ? state.settings.home : state.selectedStudent.address;
+  const dest   = state.direction === 'to' ? state.selectedStudent.address : state.settings.home;
+  document.getElementById('km-status').innerHTML = '<span class="spinner"></span>Calculating...';
+  document.getElementById('km-value').textContent = '—';
+  try {
+    const url = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${encodeURIComponent(origin)}&destinations=${encodeURIComponent(dest)}&units=metric&key=${state.settings.gmapsKey}`;
+    const res  = await fetch(`https://corsproxy.io/?${encodeURIComponent(url)}`);
+    const data = await res.json();
+    const el   = data?.rows?.[0]?.elements?.[0];
+    if (el?.status === 'OK') {
+      state.calculatedKm = Math.round(el.distance.value / 100) / 10;
+      document.getElementById('km-value').textContent = state.calculatedKm;
+      document.getElementById('km-status').textContent = el.duration.text + ' drive';
+      document.getElementById('log-btn').disabled = false;
+    } else {
+      document.getElementById('km-status').textContent = 'Could not calculate — check addresses';
+      document.getElementById('log-btn').disabled = true;
+    }
+  } catch(e) {
+    document.getElementById('km-status').textContent = 'Network error — check API key';
+    document.getElementById('log-btn').disabled = true;
+  }
+}
+
+function updateKmDisplay() {
+  if (!state.selectedStudent) {
+    document.getElementById('km-value').textContent = '—';
+    document.getElementById('km-status').textContent = 'Select a student to calculate';
+    document.getElementById('log-btn').disabled = true;
+  }
+}
+
+async function logTrip() {
+  if (!state.selectedStudent || !state.calculatedKm) return;
+  const s = state.selectedStudent;
+  const purpose     = document.getElementById('purpose-input').value.trim() || `Tutoring — ${s.name}${s.subject ? ' ('+s.subject+')' : ''}`;
+  const dirLabel    = state.direction === 'to' ? `Home → ${s.name}` : `${s.name} → Home`;
+  const destination = state.direction === 'to' ? s.address : state.settings.home;
+  const today = new Date().toISOString().split('T')[0];
+  const trip = { id: Date.now(), date: today, studentName: s.name, destination, purpose, direction: dirLabel, km: state.calculatedKm, type: 'student', synced: false, createdAt: new Date().toISOString() };
+  state.trips.unshift(trip); save();
+  const btn = document.getElementById('log-btn');
+  btn.textContent = 'Syncing to Notion...'; btn.disabled = true;
+  const synced = await pushToNotion(trip);
+  state.trips[0].synced = synced; save();
+  btn.textContent = 'Log Trip to Notion'; btn.disabled = false;
+  document.getElementById('purpose-input').value = '';
+  toast(synced ? `${state.calculatedKm} km logged to Notion ✓` : `Saved locally (sync failed)`, synced ? 'success' : 'info');
+}
+
+async function pushToNotion(trip) {
+  const { notionToken, notionDb } = state.settings;
+  if (!notionToken || !notionDb) return false;
+  try {
+    const isQuick = trip.type === 'quick';
+    const props = {
+      "Name":       { title: [{ text: { content: isQuick ? `Quick — ${trip.date}` : `${trip.studentName} — ${trip.date}` } }] },
+      "Date":       { date: { start: trip.date } },
+      "Purpose":    { rich_text: [{ text: { content: trip.purpose } }] },
+      "Kilometers": { number: trip.km },
+      "Direction":  { rich_text: [{ text: { content: trip.direction } }] },
+      "Type":       { rich_text: [{ text: { content: isQuick ? 'Quick' : 'Student' } }] },
+    };
+    if (!isQuick) props["Destination"] = { rich_text: [{ text: { content: trip.destination } }] };
+    const res = await fetch('https://api.notion.com/v1/pages', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer '+notionToken, 'Content-Type': 'application/json', 'Notion-Version': '2022-06-28' },
+      body: JSON.stringify({ parent: { database_id: notionDb.replace(/-/g,'') }, properties: props }),
+    });
+    return res.ok;
+  } catch(e) { return false; }
+}
+
+async function testNotion() {
+  const { notionToken, notionDb } = state.settings;
+  if (!notionToken || !notionDb) { toast('Fill in token and DB ID first', 'error'); return; }
+  toast('Testing...', 'info');
+  try {
+    const res = await fetch(`https://api.notion.com/v1/databases/${notionDb.replace(/-/g,'')}`, {
+      headers: { 'Authorization': 'Bearer '+notionToken, 'Notion-Version': '2022-06-28' }
+    });
+    if (res.ok) toast('Notion connected ✓', 'success');
+    else { const d = await res.json(); toast('Error: '+(d.message||res.status), 'error'); }
+  } catch(e) { toast('Network error', 'error'); }
+}
+
+async function retrySyncPending() {
+  const unsynced = state.trips.filter(t => !t.synced);
+  for (const t of unsynced) { if (await pushToNotion(t)) t.synced = true; }
+  save(); renderLogList();
+}
+
+function renderLogList() {
+  const el = document.getElementById('log-list');
+  if (!state.trips.length) { el.innerHTML = '<div class="empty"><div class="empty-icon">🗂</div>No trips logged yet.<br>Log your first trip!</div>'; return; }
+  el.innerHTML = state.trips.map(t => `
+    <div class="log-item fade-up">
+      <div class="log-item-top">
+        <div class="log-item-name">${t.type === 'quick' ? esc(t.purpose) : esc(t.studentName)}</div>
+        <div class="log-item-km">${t.km} km</div>
+      </div>
+      <div class="log-item-meta">${t.date}${t.type === 'student' ? ' · '+esc(t.direction) : ''}</div>
+      ${t.type === 'student' ? `<div class="log-item-purpose">${esc(t.purpose)}</div>` : ''}
+      <span class="type-badge ${t.type === 'quick' ? 'type-quick' : 'type-student'}">${t.type === 'quick' ? 'quick km' : 'student'}</span>
+      <span class="log-item-sync ${t.synced ? 'synced' : 'unsynced'}">${t.synced ? '● synced' : '○ local'}</span>
+      <button class="log-delete" onclick="deleteTrip(${t.id})">✕</button>
+    </div>`).join('');
+  retrySyncPending();
+}
+
+function renderStats() {
+  document.getElementById('stat-trips').textContent = state.trips.length;
+  document.getElementById('stat-km').textContent = Math.round(state.trips.reduce((a,t) => a+t.km, 0) * 10) / 10;
+}
+
+function deleteTrip(id) {
+  state.trips = state.trips.filter(t => t.id !== id);
+  save(); renderLogList(); renderStats();
+}
+
+function exportCSV() {
+  if (!state.trips.length) { toast('No trips to export', 'error'); return; }
+  const rows = [['Date','Type','Name/Purpose','Direction','Destination','Purpose','Kilometers']];
+  state.trips.forEach(t => rows.push([t.date, t.type||'student', t.studentName, t.direction, t.destination||'', t.purpose, t.km]));
+  const csv  = rows.map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url  = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url;
+  a.download = `mileage-log-${new Date().toISOString().split('T')[0]}.csv`;
+  a.click(); URL.revokeObjectURL(url);
+  toast('CSV exported ✓', 'success');
+}
+
+function saveSettings() {
+  state.settings.home         = document.getElementById('s-home').value.trim();
+  state.settings.gmapsKey     = document.getElementById('s-gmaps').value.trim();
+  state.settings.notionToken  = document.getElementById('s-notion-token').value.trim();
+  state.settings.notionDb     = document.getElementById('s-notion-db').value.trim();
+  save(); checkSetup();
+  toast('Settings saved ✓', 'success');
+}
+function loadSettingsForm() {
+  document.getElementById('s-home').value         = state.settings.home || '';
+  document.getElementById('s-gmaps').value        = state.settings.gmapsKey || '';
+  document.getElementById('s-notion-token').value = state.settings.notionToken || '';
+  document.getElementById('s-notion-db').value    = state.settings.notionDb || '';
+}
+function checkSetup() {
+  const missing = !state.settings.home || !state.settings.gmapsKey || !state.settings.notionToken || !state.settings.notionDb;
+  document.getElementById('setup-notice').style.display = missing ? 'block' : 'none';
+}
+function clearAllData() {
+  if (!confirm('Delete all students, trips, and settings? Cannot be undone.')) return;
+  localStorage.clear();
+  state = { students:[], trips:[], settings:{home:'',gmapsKey:'',notionToken:'',notionDb:''}, selectedStudent:null, direction:'to', calculatedKm:null, mode:'student' };
+  renderStudentGrid(); renderStudentList(); renderLogList(); loadSettingsForm(); checkSetup();
+  toast('All data cleared', 'info');
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+let toastTimer;
+function toast(msg, type='info') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = 'toast show '+type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
